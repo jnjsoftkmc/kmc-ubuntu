@@ -1,0 +1,56 @@
+version: "3.8"
+
+services:
+  kmc-ubuntu:
+    container_name: kmc-ubuntu
+    image: ilmac-ubuntu-dev:latest
+    restart: unless-stopped
+    ports:
+      # SSH
+      - "${SV_SSH_PORT}:${SV_SSH_PORT}"
+      # Frontend
+      - "${FE_PORT_JNJ_NEXTJS}:${FE_PORT_JNJ_NEXTJS}"
+      # Backend servers
+      - "${BE_PORT_JNJ_REST}:${BE_PORT_JNJ_REST}"
+      - "${BE_PORT_JNJ_GRAPHQL}:${BE_PORT_JNJ_GRAPHQL}"
+    volumes:
+      # NAS 전체 볼륨을 /nas에 마운트
+      - /volume1:/nas
+      # 현재 디렉토리를 /_exp와 /exp에 마운트 (Claude Code 호환성)
+      - ./:/exposed
+      # VSCode 및 Cursor 확장 프로그램 지속성을 위한 볼륨
+      - "${NAS_CURSOR_SERVER_PATH}:/root/.cursor-server"
+      - "${NAS_VSCODE_SERVER_PATH}:/root/.vscode-server"
+      # bashrc 설정 파일 마운트
+      - ./configs/.bashrc:/root/.bashrc
+      - ./configs/crontab:/etc/cron.d/app-crontab
+
+    stdin_open: true
+    tty: true
+    environment:
+      # SSH 설정
+      - SSH_PORT=${SV_SSH_PORT}
+      - ROOT_PASSWORD=${SV_SSH_ROOT_PASSWORD}
+
+      # MySQL 설정
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+    # 서비스 시작 후 컨테이너 유지
+    command: >
+      /bin/sh -c "
+        /exposed/docker-start.sh &
+        tail -f /dev/null"
+    networks:
+      - dev-network
+
+networks:
+  dev-network:
+    driver: bridge
